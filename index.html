@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protótipo - Calendário de Cursos (V6)</title>
+    
+    <style>
+        /* Estilos CSS (longos, mas necessários para o visual) */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { color: #0056b3; }
+        
+        /* 5 KPIs */
+        .kpi-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-bottom: 30px; }
+        .kpi-card { background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); padding: 20px; text-align: center; flex: 1; min-width: 180px; max-width: 220px; }
+        .kpi-card h2 { margin: 0; font-size: 2.5rem; color: #007bff; }
+        .kpi-card p { margin: 5px 0 0; color: #555; font-size: 0.9rem; }
+        
+        /* Barra de Ferramentas (Busca + Ordenação) */
+        .top-bar { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 30px; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); align-items: center; }
+        .top-bar input[type="search"] { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 1rem; min-width: 300px; }
+        .top-bar select { padding: 10px 15px; border: 1px solid #ccc; border-radius: 5px; background-color: #f9f9f9; font-size: 1rem; cursor: pointer; }
+        
+        /* Seções de Prateleira */
+        .course-section { margin-bottom: 40px; }
+        .course-section h2 { border-bottom: 2px solid #007bff; padding-bottom: 5px; margin-bottom: 20px; }
+        .card-shelf { display: flex; gap: 20px; overflow-x: auto; padding-bottom: 15px; }
+        
+        /* Card */
+        .course-card { background-color: #ffffff; border-radius: 8px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); flex-shrink: 0; width: 300px; position: relative; transition: transform 0.2s; display: flex; flex-direction: column; }
+        .course-card:hover { transform: translateY(-5px); }
+        .course-card img { width: 100%; height: 150px; object-fit: cover; border-top-left-radius: 8px; border-top-right-radius: 8px; background-color: #eee; }
+        .card-content { padding: 15px; display: flex; flex-direction: column; flex-grow: 1; }
+        .card-content h3 { font-size: 1.2rem; margin: 0 0 10px 0; color: #0056b3; }
+        .card-content p { font-size: 0.9rem; margin: 4px 0; color: #444; }
+        .card-content .card-button { margin-top: auto; padding: 10px 15px; background-color: #28a745; color: white; text-align: center; text-decoration: none; border-radius: 5px; font-weight: bold; cursor: pointer; border: none; }
+        
+        /* Selos */
+        .selo { position: absolute; top: 10px; right: 10px; background-color: red; color: white; padding: 5px 8px; border-radius: 5px; font-size: 0.8rem; font-weight: bold; z-index: 10; }
+        .selo.novo { background-color: #007bff; }
+        .selo.estrategico { background-color: #ffc107; color: #333; }
+        .course-card.esgotado { background-color: #f9f9f9; opacity: 0.6; }
+        .tag-esgotado { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); background-color: rgba(100, 100, 100, 0.8); color: white; padding: 10px 20px; border-radius: 5px; font-size: 1.2rem; font-weight: bold; z-index: 10;}
+        
+        /* Botão CTA para o Catálogo */
+        #catalogo-completo-cta { text-align: center; padding: 30px; background-color: #e9f5ff; border-radius: 8px; margin: 40px 0 30px 0; }
+        #btn-ver-catalogo { background-color: #0056b3; color: white; font-size: 1.2rem; font-weight: bold; padding: 15px 30px; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.2s; }
+        #btn-ver-catalogo:hover { background-color: #00418a; }
+
+        /* Página "Catálogo Completo" */
+        #catalogo-view h2 { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        #btn-voltar-vitrine { background-color: #6c757d; color: white; font-size: 0.9rem; font-weight: normal; padding: 8px 15px; border: none; border-radius: 5px; cursor: pointer; }
+        .advanced-filters { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; background: #f9f9f9; padding: 20px; border-radius: 8px; }
+        .advanced-filters select { padding: 10px 15px; border: 1px solid #ccc; border-radius: 5px; background-color: #fff; font-size: 1rem; cursor: pointer; flex-grow: 1; min-width: 160px; }
+        .catalogo-grid { display: flex; flex-wrap: wrap; gap: 20px; }
+        .pagination { display: flex; justify-content: center; align-items: center; margin-top: 30px; gap: 10px; }
+        .pagination span { padding: 10px 15px; border: 1px solid #ccc; border-radius: 5px; cursor: pointer; }
+        .pagination span.active { background-color: #007bff; color: white; border-color: #007bff; }
+        
+        /* --- NOVO: Estilos da Página de Detalhes --- */
+        #btn-voltar-detalhes {
+            background-color: #6c757d;
+            color: white;
+            font-size: 1rem;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        #detalhe-titulo { color: #0056b3; border-bottom: 2px solid #007bff; padding-bottom: 10px; }
+        
+        /* Layout de 2 colunas para detalhes */
+        .detalhe-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+        }
+        .detalhe-main {
+            flex: 2; /* Ocupa 2/3 do espaço */
+            min-width: 300px;
+        }
+        .detalhe-sidebar {
+            flex: 1; /* Ocupa 1/3 do espaço */
+            min-width: 280px;
+        }
+        
+        .detalhe-main h2 { color: #007bff; }
+        .detalhe-main ul, .detalhe-main ol { line-height: 1.6; }
+        
+        .info-box {
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .info-box h3 { margin-top: 0; }
+        .info-box p { font-size: 1rem; line-height: 1.5; border-bottom: 1px solid #f0f0f0; padding-bottom: 10px; }
+        .info-box p strong { color: #333; }
+        
+        .btn-inscrever {
+            padding: 12px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+            width: 100%;
+            transition: background-color 0.2s;
+        }
+        .btn-inscrever:hover { background-color: #0056b3; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <h1 id="main-title">Meu Calendário de Cursos</h1>
+
+        <div class="kpi-container">
+            <div class="kpi-card"><h2>12</h2><p>Treinamentos em Destaque</p></div>
+            <div class="kpi-card"><h2>8</h2><p>Novos Treinamentos</p></div>
+            <div class="kpi-card"><h2>5</h2><p>Eventos da Semana</p></div>
+            <div class="kpi-card"><h2>2</h2><p>Eventos na sua Regional</p></div>
+            <div class="kpi-card"><h2>84</h2><p>Treinamentos Disponíveis</p></div>
+        </div>
+
+        <div class="top-bar">
+            <input type="search" placeholder="Buscar por título, tema, conteúdo...">
+            <select>
+                <option value="recentes">Ordenar por: Últimos cadastrados</option>
+                <option value="alfabetica">Alfabética (A-Z)</option>
+                <option value="proximos">Mais próximos da data de início</option>
+            </select>
+        </div>
+
+        <div id="vitrine-view">
+            
+            <section class="course-section">
+                <h2>Destaques da Educação Corporativa</h2>
+                <div class="card-shelf">
+                    <div class="course-card"><span class="selo estrategico">ESTRATÉGICO</span><img src="https://picsum.photos/300/150?random=1" alt="Curso"><div class="card-content">
+                        <h3>Liderança 4.0</h3>
+                        <p><strong>Modalidade:</strong> EaD Síncrono</p>
+                        <p><strong>Carga Horária:</strong> 16h</p>
+                        <p><strong>Período:</strong> 01/11 - 15/11</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><span class="selo novo">NOVO</span><img src="https://picsum.photos/300/150?random=2" alt="Curso"><div class="card-content">
+                        <h3>Comunicação Não-Violenta</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 4h</p>
+                        <p><strong>Período:</strong> Contínuo</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><img src="https://picsum.photos/300/150?random=3" alt="Curso"><div class="card-content">
+                        <h3>Gestão de Projetos (ENAP)</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 40h</p>
+                        <p><strong>Período:</strong> Inscrições abertas</p>
+                        <button class="card-button" onclick="abrirDetalhes('externo')">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><span class="selo estrategico">ESTRATÉGICO</span><img src="https://picsum.photos/300/150?random=4" alt="Curso"><div class="card-content">
+                        <h3>Introdução à IA</h3>
+                        <p><strong>Modalidade:</strong> EaD Síncrono</p>
+                        <p><strong>Carga Horária:</strong> 8h</p>
+                        <p><strong>Período:</strong> 10/11 - 12/11</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><img src="https://picsum.photos/300/150?random=5" alt="Curso"><div class="card-content">
+                        <h3>Power BI Básico</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 8h</p>
+                        <p><strong>Período:</strong> Contínuo</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><span class="selo novo">NOVO</span><img src="https://picsum.photos/300/150?random=6" alt="Curso"><div class="card-content">
+                        <h3>Cultura de Feedback</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 2h</p>
+                        <p><strong>Período:</strong> Contínuo</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                </div>
+            </section>
+
+            <section class="course-section">
+                <h2>Eventos da Semana (Síncronos)</h2>
+                <div class="card-shelf">
+                    <div class="course-card esgotado"><span class="tag-esgotado">Vagas Esgotadas</span><img src="https://picsum.photos/300/150?random=7" alt="Curso"><div class="card-content">
+                        <h3>Excel Avançado (Presencial)</h3>
+                        <p><strong>Modalidade:</strong> Presencial</p>
+                        <p><strong>Carga Horária:</strong> 20h</p>
+                        <p><strong>Período:</strong> 10/11 - 14/11</p>
+                        <button class="card-button" disabled>Vagas Esgotadas</button>
+                    </div></div>
+                    <div class="course-card"><img src="https://picsum.photos/300/150?random=8" alt="Curso"><div class="card-content">
+                        <h3>Webinar: Futuro do Trabalho</h3>
+                        <p><strong>Modalidade:</strong> EaD Síncrono</p>
+                        <p><strong>Carga Horária:</strong> 1h</p>
+                        <p><strong>Período:</strong> 12/11 (10h-11h)</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><img src="https://picsum.photos/300/150?random=9" alt="Curso"><div class="card-content">
+                        <h3>Palestra: Saúde Mental</h3>
+                        <p><strong>Modalidade:</strong> EaD Síncrono</p>
+                        <p><strong>Carga Horária:</strong> 1.5h</p>
+                        <p><strong>Período:</strong> 13/11 (15h-16h30)</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><img src="https://picsum.photos/300/150?random=10" alt="Curso"><div class="card-content">
+                        <h3>Workshop: Oratória</h3>
+                        <p><strong>Modalidade:</strong> Presencial</p>
+                        <p><strong>Carga Horária:</strong> 4h</p>
+                        <p><strong>Período:</strong> 14/11 (08h-12h)</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><img src="https://picsum.photos/300/150?random=11" alt="Curso"><div class="card-content">
+                        <h3>Meetup: Novas Tecnologias</h3>
+                        <p><strong>Modalidade:</strong> EaD Síncrono</p>
+                        <p><strong>Carga Horária:</strong> 2h</p>
+                        <p><strong>Período:</strong> 15/11 (14h-16h)</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                </div>
+            </section>
+
+            <section class="course-section">
+                <h2>Novidades no Catálogo</h2>
+                <div class="card-shelf">
+                    <div class="course-card"><span class="selo novo">NOVO</span><img src="https://picsum.photos/300/150?random=12" alt="Curso"><div class="card-content">
+                        <h3>Introdução à LGPD</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 2h</p>
+                        <p><strong>Período:</strong> Contínuo</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><span class="selo novo">NOVO</span><img src="https://picsum.photos/300/150?random=13" alt="Curso"><div class="card-content">
+                        <h3>Onboarding Novos Empregados</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 6h</p>
+                        <p><strong>Período:</strong> Contínuo</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><span class="selo novo">NOVO</span><img src="https://picsum.photos/300/150?random=14" alt="Curso"><div class="card-content">
+                        <h3>Git e Github para Inciantes</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 3h</p>
+                        <p><strong>Período:</strong> Contínuo</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                    <div class="course-card"><span class="selo novo">NOVO</span><img src="https://picsum.photos/300/150?random=15" alt="Curso"><div class="card-content">
+                        <h3>SQL Básico</h3>
+                        <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                        <p><strong>Carga Horária:</strong> 10h</p>
+                        <p><strong>Período:</strong> Contínuo</p>
+                        <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                    </div></div>
+                </div>
+            </section>
+
+            <div id="catalogo-completo-cta">
+                <p>Não encontrou o que queria nas nossas sugestões?</p>
+                <button id="btn-ver-catalogo" onclick="mostrarCatalogo()">
+                    Ver Catálogo Completo
+                </button>
+            </div>
+
+        </div> <div id="catalogo-view" style="display: none;">
+            
+            <h2>
+                Catálogo Completo
+                <button id="btn-voltar-vitrine" onclick="mostrarVitrine()">
+                    &laquo; Voltar para a Vitrine
+                </button>
+            </h2>
+
+            <div class="advanced-filters">
+                <select><option>Filtrar por Modalidade</option><option>EaD Assíncrono</option><option>EaD Síncrono</option><option>Presencial</option></select>
+                <select><option>Filtrar por Fornecedor</option><option>Moodle Interno</option><option>ENAP</option><option>Outro</option></select>
+                <select><option>Filtrar por Tema/Área</option><option>Tecnologia</option><option>Gestão</option><option>Comportamental</option></select>
+                <select><option>Filtrar por Localidade</option><option>Nacional</option><option>Sua Regional</option></select>
+            </div>
+
+            <div class="catalogo-grid">
+                <div class="course-card"><img src="https://picsum.photos/300/150?random=16" alt="Curso"><div class="card-content">
+                    <h3>Metodologias Ágeis</h3>
+                    <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                    <p><strong>Carga Horária:</strong> 12h</p>
+                    <p><strong>Período:</strong> Contínuo</p>
+                    <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                </div></div>
+                <div class="course-card"><img src="https://picsum.photos/300/150?random=17" alt="Curso"><div class="card-content">
+                    <h3>Design Thinking</h3>
+                    <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                    <p><strong>Carga Horária:</strong> 8h</p>
+                    <p><strong>Período:</strong> Contínuo</p>
+                    <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                </div></div>
+                <div class="course-card"><img src="https://picsum.photos/300/150?random=18" alt="Curso"><div class="card-content">
+                    <h3>Python para Dados</h3>
+                    <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                    <p><strong>Carga Horária:</strong> 24h</p>
+                    <p><strong>Período:</strong> Contínuo</p>
+                    <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                </div></div>
+                <div class="course-card"><img src="https://picsum.photos/300/150?random=19" alt="Curso"><div class="card-content">
+                    <h3>UX/UI Fundamentos</h3>
+                    <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                    <p><strong>Carga Horária:</strong> 18h</p>
+                    <p><strong>Período:</strong> Contínuo</p>
+                    <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                </div></div>
+                <div class="course-card"><img src="https://picsum.photos/300/150?random=20" alt="Curso"><div class="card-content">
+                    <h3>Segurança da Informação</h3>
+                    <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                    <p><strong>Carga Horária:</strong> 4h</p>
+                    <p><strong>Período:</strong> Contínuo</p>
+                    <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                </div></div>
+                <div class="course-card"><img src="https://picsum.photos/300/150?random=21" alt="Curso"><div class="card-content">
+                    <h3>Gestão do Tempo</h3>
+                    <p><strong>Modalidade:</strong> EaD Assíncrono</p>
+                    <p><strong>Carga Horária:</strong> 2h</p>
+                    <p><strong>Período:</strong> Contínuo</p>
+                    <button class="card-button" onclick="abrirDetalhes()">Mais Informações</button>
+                </div></div>
+                </div>
+
+            <div class="pagination">
+                <span>&laquo;</span> <span class="active">1</span> <span>2</span> <span>3</span> <span>...</span> <span>10</span> <span>&raquo;</span>
+            </div>
+
+        </div> <div id="detalhes-view" style="display: none;">
+            
+            <button id="btn-voltar-detalhes" onclick="fecharDetalhes()">&laquo; Voltar</Button>
+            
+            <h1 id="detalhe-titulo"></h1>
+            
+            <div class="detalhe-grid">
+                <div class="detalhe-main">
+                    <h2>Apresentação</h2>
+                    <p id="detalhe-apresentacao"></p>
+                    
+                    <h2>Objetivos</h2>
+                    <ul id="detalhe-objetivos"></ul>
+
+                    <h2>Conteúdo Programático</h2>
+                    <ol id="detalhe-conteudo"></ol>
+                </div>
+                
+                <div class="detalhe-sidebar">
+                    <div class="info-box">
+                        <h3>Detalhes do Curso</h3>
+                        <p><strong>Carga Horária:</strong> <span id="detalhe-carga"></span></p>
+                        <p><strong>Período de Realização:</strong> <span id="detalhe-periodo"></span></p>
+                        <p><strong>Fornecedor:</strong> <span id="detalhe-fornecedor"></span></p>
+                        <p><strong>Agente Educacional:</strong> <span id="detalhe-agente"></span></p>
+                        
+                        <button id="detalhe-btn-inscrever" class="btn-inscrever" onclick="simularInscricao()">
+                            Inscrever-se
+                        </button>
+                        <p id="detalhe-feedback" style="display:none; color: green; font-weight: bold; margin-top: 15px;"></p>
+                    </div>
+                </div>
+            </div>
+        </div> </div> <script>
+        // --- Variáveis de Estado de Navegação ---
+        let currentView = 'vitrine'; // 'vitrine' ou 'catalogo'
+        
+        // --- Elementos Principais da UI ---
+        const mainTitle = document.getElementById('main-title');
+        const kpiContainer = document.querySelector('.kpi-container');
+        const topBar = document.querySelector('.top-bar');
+        
+        // --- Elementos das "Páginas" ---
+        const vitrineView = document.getElementById('vitrine-view');
+        const catalogoView = document.getElementById('catalogo-view');
+        const catalogoCTA = document.getElementById('catalogo-completo-cta');
+        const detalhesView = document.getElementById('detalhes-view');
+
+        // --- Elementos da Página de Detalhes ---
+        const detalheTitulo = document.getElementById('detalhe-titulo');
+        const detalheApresentacao = document.getElementById('detalhe-apresentacao');
+        const detalheObjetivos = document.getElementById('detalhe-objetivos');
+        const detalheConteudo = document.getElementById('detalhe-conteudo');
+        const detalheCarga = document.getElementById('detalhe-carga');
+        const detalhePeriodo = document.getElementById('detalhe-periodo');
+        const detalheFornecedor = document.getElementById('detalhe-fornecedor');
+        const detalheAgente = document.getElementById('detalhe-agente');
+        const detalheBtnInscrever = document.getElementById('detalhe-btn-inscrever');
+        const detalheFeedback = document.getElementById('detalhe-feedback');
+
+        let cenarioInscricao = 'padrao';
+
+        // --- Funções de Navegação Principal ---
+        
+        function mostrarCatalogo() {
+            currentView = 'catalogo';
+            vitrineView.style.display = 'none';
+            catalogoCTA.style.display = 'none';
+            catalogoView.style.display = 'block';
+            window.scrollTo(0, 0);
+        }
+
+        function mostrarVitrine() {
+            currentView = 'vitrine';
+            vitrineView.style.display = 'block';
+            catalogoCTA.style.display = 'block';
+            catalogoView.style.display = 'none';
+            window.scrollTo(0, 0);
+        }
+        
+        // --- Funções da Página de Detalhes (Substituindo o Modal) ---
+
+        function abrirDetalhes(cenario = 'padrao') {
+            cenarioInscricao = cenario; // Salva o cenário para o botão de inscrição
+            
+            // 1. Esconde a UI principal (Vitrine ou Catálogo)
+            mainTitle.style.display = 'none';
+            kpiContainer.style.display = 'none';
+            topBar.style.display = 'none';
+            vitrineView.style.display = 'none';
+            catalogoView.style.display = 'none';
+            catalogoCTA.style.display = 'none';
+            
+            // 2. Popula os dados (simulação)
+            // No mundo real, você passaria um ID e buscaria esses dados
+            if (cenario === 'externo') {
+                detalheTitulo.innerText = 'Gestão de Projetos (ENAP)';
+                detalheApresentacao.innerText = 'Este curso da Escola Nacional de Administração Pública (ENAP) foca nas melhores práticas de gestão de projetos...';
+                detalheObjetivos.innerHTML = '<li>Compreender o ciclo de vida de um projeto.</li><li>Aplicar ferramentas de gestão.</li>';
+                detalheConteudo.innerHTML = '<li>Iniciação</li><li>Planejamento</li><li>Execução e Controle</li><li>Encerramento</li>';
+                detalheCarga.innerText = '40h';
+                detalhePeriodo.innerText = 'Inscrições abertas';
+                detalheFornecedor.innerText = 'ENAP (Externo)';
+                detalheAgente.innerText = 'N/A';
+                detalheBtnInscrever.innerText = 'Registrar Interesse e Ir para o Site';
+                
+            } else {
+                // Simulação de um curso padrão
+                detalheTitulo.innerText = 'Liderança 4.0 e Gestão de Times';
+                detalheApresentacao.innerText = 'Um curso focado em desenvolver as competências de liderança necessárias para a nova economia digital, combinando gestão ágil e inteligência emocional.';
+                detalheObjetivos.innerHTML = '<li>Entender o papel do líder 4.0.</li><li>Aplicar técnicas de feedback contínuo.</li><li>Gerenciar times remotos e híbridos.</li>';
+                detalheConteudo.innerHTML = '<li>Módulo 1: O que é Liderança 4.0?</li><li>Módulo 2: Gestão Ágil de Pessoas</li><li>Módulo 3: Ferramentas de Colaboração</li><li>Módulo 4: Saúde Mental e Performance</li>';
+                detalheCarga.innerText = '16h';
+                detalhePeriodo.innerText = '01/11 - 15/11';
+                detalheFornecedor.innerText = 'Moodle Interno';
+                detalheAgente.innerText = 'Ana Silva';
+                detalheBtnInscrever.innerText = 'Inscrever-se';
+            }
+            
+            // Limpa o feedback anterior
+            detalheFeedback.style.display = 'none';
+            detalheBtnInscrever.style.display = 'block';
+
+            // 3. Mostra a página de detalhes
+            detalhesView.style.display = 'block';
+            window.scrollTo(0, 0);
+        }
+
+        function fecharDetalhes() {
+            // 1. Esconde a página de detalhes
+            detalhesView.style.display = 'none';
+            
+            // 2. Mostra a UI principal
+            mainTitle.style.display = 'block';
+            kpiContainer.style.display = 'block';
+            topBar.style.display = 'block';
+            
+            // 3. Decide qual página (Vitrine ou Catálogo) mostrar
+            if (currentView === 'vitrine') {
+                mostrarVitrine();
+            } else {
+                mostrarCatalogo();
+            }
+        }
+
+        function simularInscricao() {
+            // Esconde o botão e mostra o feedback
+            detalheBtnInscrever.style.display = 'none';
+            detalheFeedback.style.display = 'block';
+            
+            if (cenarioInscricao === 'externo') {
+                detalheFeedback.innerText = 'Registro efetivado! Agora você deve se inscrever no site do fornecedor. Redirecionando...';
+            } else {
+                detalheFeedback.innerText = 'Inscrição realizada com sucesso! Você já pode acessar o curso no Moodle.';
+            }
+            
+            // Volta para a página anterior (Vitrine ou Catálogo) após 3 segundos
+            setTimeout(fecharDetalhes, 3000);
+        }
+    </script>
+
+</body>
+</html>
